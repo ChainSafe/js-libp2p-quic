@@ -200,9 +200,11 @@ describe('Address validation tokens', () => {
       client.outboundConnection(HOST, server.port())
     ])
     // the server hands out tokens in NEW_TOKEN frames once the handshake is confirmed
-    while (connection.stats().frameRxNewToken === 0) {
+    const timeout = AbortSignal.timeout(SHORT_TIMEOUT)
+    while (connection.stats().frameRxNewToken === 0 && !timeout.aborted) {
       await new Promise(resolve => setTimeout(resolve, 10))
     }
+    expect(connection.stats().frameRxNewToken, 'expected the server to send a NEW_TOKEN frame').to.be.greaterThan(0)
 
     // every peer is dialed with the same server name, a stored token would go to whichever peer is dialed next
     const initial = new Promise<Buffer>(resolve => { sink.once('message', resolve) })
