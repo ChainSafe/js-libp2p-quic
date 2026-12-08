@@ -158,3 +158,58 @@ describe('Handshake', () => {
     expect(waited).to.be.lessThan(LONG_TIMEOUT / 2)
   })
 })
+
+/**
+ * Token length of a QUIC v1 Initial packet, see RFC 9000 section 17.2.2
+ */
+function initialTokenLength (packet: Uint8Array): number {
+  // long header with the Initial packet type, header protection only covers the low bits
+  expect(packet[0] & 0xf0).to.equal(0xc0)
+  // skip the version and both connection ids
+  let offset = 5
+  offset += 1 + packet[offset]
+  offset += 1 + packet[offset]
+  // variable-length integer, the two most significant bits give its length
+  const bytes = 1 << (packet[offset] >> 6)
+  let length = packet[offset] & 0x3f
+  for (let i = 1; i < bytes; i++) {
+    length = length * 256 + packet[offset + i]
+  }
+  return length
+}
+
+describe('Address validation tokens', () => {
+  let server: napi.Server
+  let client: napi.Client
+  let sink: Socket
+
+  afterEach(async () => {
+    client.abort()
+    await server.abort()
+    sink.close()
+  })
+
+  it('does not send a token from one server to another', async () => {
+    server = new napi.Server(await createConfig(LONG_TIMEOUT), HOST, 0)
+    client = new napi.Client(await createConfig(LONG_TIMEOUT), 0)
+    sink = createSocket('udp4')
+    const sinkPort = await bind(sink)
+
+    const [, connection] = await Promise.all([
+      server.inboundConnection(),
+      client.outboundConnection(HOST, server.port())
+    ])
+    // the server hands out tokens in NEW_TOKEN frames once the handshake is confirmed
+    const timeout = AbortSignal.timeout(SHORT_TIMEOUT)
+    while (connection.stats().frameRxNewToken === 0 && !timeout.aborted) {
+      await new Promise(resolve => setTimeout(resolve, 10))
+    }
+    expect(connection.stats().frameRxNewToken, 'expected the server to send a NEW_TOKEN frame').to.be.greaterThan(0)
+
+    // every peer is dialed with the same server name, a stored token would go to whichever peer is dialed next
+    const initial = new Promise<Buffer>(resolve => { sink.once('message', resolve) })
+    client.outboundConnection(HOST, sinkPort).catch(() => {})
+
+    expect(initialTokenLength(await initial)).to.equal(0)
+  })
+})
