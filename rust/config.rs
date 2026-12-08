@@ -199,6 +199,9 @@ impl TryFrom<Config> for QuinnConfig {
 
     let mut client_config = quinn::ClientConfig::new(client_tls_config);
     client_config.transport_config(transport);
+    // Every peer is dialed with the server name "l", so a stored token would be sent to peers that
+    // did not issue it, and some servers drop Initials carrying a token they cannot validate.
+    client_config.token_store(Arc::new(quinn::NoneTokenStore));
 
     let mut endpoint_config = keypair
       .derive_secret(b"libp2p quic stateless reset key")
