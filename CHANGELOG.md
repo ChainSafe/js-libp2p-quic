@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.7](https://github.com/ChainSafe/js-libp2p-quic/compare/v2.1.6...v2.1.7) (2026-12-08)
+
+
+### Bug Fixes
+
+* do not send address validation tokens to other peers ([#83](https://github.com/ChainSafe/js-libp2p-quic/issues/83)) ([4aee0f7](https://github.com/ChainSafe/js-libp2p-quic/commit/4aee0f759b87e407dd0f2b1c1c48dd0de39d0175))
+
 ## [2.1.6](https://github.com/ChainSafe/js-libp2p-quic/compare/v2.1.5...v2.1.6) (2026-11-23)
 
 
